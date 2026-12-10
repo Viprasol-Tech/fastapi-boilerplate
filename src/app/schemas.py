@@ -8,7 +8,8 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Generic, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic_core import PydanticCustomError
 
 T = TypeVar("T")
 
@@ -31,6 +32,14 @@ class ItemUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=2000)
     price: float | None = Field(default=None, ge=0)
+
+    @field_validator("name", "price")
+    @classmethod
+    def _reject_explicit_null(cls, value: object) -> object:
+        # Omitting a field leaves it unchanged; sending null would store an invalid item.
+        if value is None:
+            raise PydanticCustomError("null_not_allowed", "may be omitted but not set to null")
+        return value
 
 
 class Item(ItemBase):

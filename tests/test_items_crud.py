@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from fastapi.testclient import TestClient
 
 BASE = "/api/v1/items"
@@ -52,6 +53,18 @@ def test_update_item(client: TestClient, auth_headers: dict[str, str]) -> None:
     body = response.json()
     assert body["price"] == 19.5
     assert body["name"] == "Widget"  # unchanged
+
+
+@pytest.mark.parametrize("field", ["name", "price"])
+def test_update_rejects_null_for_required_field(
+    client: TestClient, auth_headers: dict[str, str], field: str
+) -> None:
+    created = _create(client, auth_headers)
+    response = client.patch(f"{BASE}/{created['id']}", json={field: None}, headers=auth_headers)
+    assert response.status_code == 422
+
+    stored = client.get(f"{BASE}/{created['id']}").json()
+    assert stored[field] == created[field]  # unchanged
 
 
 def test_delete_item(client: TestClient, auth_headers: dict[str, str]) -> None:
